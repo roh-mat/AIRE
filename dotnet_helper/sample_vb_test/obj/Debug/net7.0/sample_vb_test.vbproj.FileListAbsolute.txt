@@ -1,0 +1,4 @@
+C:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net7.0\sample_vb_test.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net7.0\sample_vb_test.AssemblyInfoInputs.cache
+C:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net7.0\sample_vb_test.AssemblyInfo.vb
+C:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net7.0\sample_vb_test.vbproj.CoreCompileInputs.cache

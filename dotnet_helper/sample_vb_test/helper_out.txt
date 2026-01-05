@@ -1,0 +1,10 @@
+﻿DotNetHelper.exe : ERROR: .NET data directory RVA is 0
+At line:1 char:1
++ & 'c:\Users\Manu\SRM\Major Project\Project\AIRE 
+new\dotnet_helper\bin ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR: .NET dat 
+   a directory RVA is 0:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
