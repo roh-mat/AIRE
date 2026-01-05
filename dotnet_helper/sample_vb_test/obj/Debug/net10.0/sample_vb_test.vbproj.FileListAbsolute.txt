@@ -1,0 +1,15 @@
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\bin\Debug\net10.0\sample_vb_test.exe
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\bin\Debug\net10.0\sample_vb_test.deps.json
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\bin\Debug\net10.0\sample_vb_test.runtimeconfig.json
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\bin\Debug\net10.0\sample_vb_test.dll
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\bin\Debug\net10.0\sample_vb_test.pdb
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\sample_vb_test.GeneratedMSBuildEditorConfig.editorconfig
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\sample_vb_test.AssemblyInfoInputs.cache
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\sample_vb_test.AssemblyInfo.vb
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\sample_vb_test.vbproj.CoreCompileInputs.cache
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\sample_vb_test.sourcelink.json
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\sample_vb_test.dll
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\refint\sample_vb_test.dll
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\sample_vb_test.pdb
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\sample_vb_test.genruntimeconfig.cache
+c:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\obj\Debug\net10.0\ref\sample_vb_test.dll

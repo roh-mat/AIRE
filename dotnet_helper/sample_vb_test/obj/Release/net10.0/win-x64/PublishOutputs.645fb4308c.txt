@@ -1,0 +1,2 @@
+C:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\bin\Release\net10.0\win-x64\publish\sample_vb_test.pdb
+C:\Users\Manu\SRM\Major Project\Project\AIRE new\dotnet_helper\sample_vb_test\bin\Release\net10.0\win-x64\publish\sample_vb_test.exe
