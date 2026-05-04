@@ -27,12 +27,54 @@ def test_format_for_external():
     f = explain_agent.format_for_external(method)
     assert f['binary_type'] == 'VB.NET'
     assert f['architecture'] == 'windows_x64'
-    assert f['method_name'] == 'Sample.Method_001'
-    assert isinstance(f['assembly'], list)
-    assert f['assembly'][0].startswith('push rbp')
+    assert f['method_name'] == 'Method_001'
+    assert isinstance(f['raw_code'], str)
+    assert 'push rbp' in f['raw_code']
+
+
+def test_extract_analysis_text():
+    response = {
+        'method_name': 'Main',
+        'analysis': {
+            'explanation': 'FULL STRUCTURED OUTPUT'
+        }
+    }
+    out = explain_agent.extract_analysis_text(response)
+    assert out == 'FULL STRUCTURED OUTPUT'
+
+
+def test_extract_analysis_text_structured_dict():
+    response = {
+        'method_name': 'Main',
+        'analysis': {
+            'explanation': {
+                'summary': 'Method entry point',
+                'side_effects': ['writes console', 'reads args']
+            }
+        }
+    }
+    out = explain_agent.extract_analysis_text(response)
+    assert 'Summary: Method entry point' in out
+    assert 'Side Effects:' in out
+    assert '- writes console' in out
+
+
+def test_extract_analysis_text_structured_json_string():
+    response = {
+        'method_name': 'Main',
+        'analysis': {
+            'explanation': '{"summary": "Parsed JSON", "risk_level": "low"}'
+        }
+    }
+    out = explain_agent.extract_analysis_text(response)
+    assert 'Summary: Parsed JSON' in out
+    assert 'Risk Level: low' in out
 
 
 if __name__ == '__main__':
     test_explain_local_stub()
     test_format_for_external()
+    test_extract_analysis_text()
+    test_extract_analysis_text_structured_dict()
+    test_extract_analysis_text_structured_json_string()
     print('OK')

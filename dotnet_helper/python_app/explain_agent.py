@@ -17,9 +17,12 @@ Security & privacy: before sending any data to a remote API, the caller (GUI) sh
 import os
 import json
 import textwrap
-import requests
+import importlib
+import re
+from datetime import datetime
 from typing import Dict, Any, Optional
 
+import requests
 DEFAULT_MODEL = os.getenv('EXPLAIN_AGENT_MODEL', 'gpt-4o-mini')
 OPENAI_API_URL = os.getenv('OPENAI_API_URL', 'https://api.openai.com/v1/chat/completions')
 
@@ -137,23 +140,14 @@ def explain_method(method: Dict[str, Any], mode: str = 'remote', model: Optional
 def format_for_external(method: Dict[str, Any]) -> Dict[str, Any]:
     """Format a method dict into the external JSON schema required by the remote analyzer."""
     il = method.get('IL', '') or ''
-    assembly = []
-    for line in il.splitlines():
-        # Remove IL offsets like 'IL_0001: ' if present
-        if ':' in line:
-            try:
-                parts = line.split(':', 1)[1].strip()
-            except Exception:
-                parts = line.strip()
-        else:
-            parts = line.strip()
-        if parts:
-            assembly.append(parts)
+
+    # Keep method name concise for endpoint compatibility.
+    method_name = method.get('Name') or method.get('FullName') or 'UnknownMethod'
     return {
         'binary_type': 'VB.NET',
         'architecture': 'windows_x64',
-        'method_name': method.get('FullName') or method.get('Name'),
-        'assembly': assembly
+        'method_name': method_name,
+        'raw_code': il
     }
 
 
@@ -170,6 +164,179 @@ def send_to_endpoint(method: Dict[str, Any], endpoint: str = 'https://jj8078-air
         return resp.json()
     except Exception:
         return {'status': 'ok', 'text': resp.text}
+
+
+def _titleize(key: str) -> str:
+    return key.replace('_', ' ').replace('-', ' ').strip().title()
+
+
+def _render_structured(value: Any, indent: int = 0) -> str:
+    """Render nested dict/list explanation into human-readable text."""
+    pad = '  ' * indent
+    lines = []
+
+    if isinstance(value, dict):
+        for k, v in value.items():
+            heading = _titleize(str(k))
+            if isinstance(v, (dict, list)):
+                lines.append(f"{pad}{heading}:")
+                nested = _render_structured(v, indent + 1)
+                if nested:
+                    lines.append(nested)
+            else:
+                lines.append(f"{pad}{heading}: {v}")
+        return '\n'.join(lines)
+
+    if isinstance(value, list):
+        for item in value:
+            if isinstance(item, (dict, list)):
+                lines.append(f"{pad}-")
+                nested = _render_structured(item, indent + 1)
+                if nested:
+                    lines.append(nested)
+            else:
+                lines.append(f"{pad}- {item}")
+        return '\n'.join(lines)
+
+    return f"{pad}{value}"
+
+
+def _humanize_text_block(text: str, width: int = 110) -> str:
+    """Convert dense/raw explanation text into line-by-line readable text."""
+    if text is None:
+        return ''
+
+    t = str(text)
+
+    # If endpoint returned escaped control characters as raw text, normalize them.
+    t = t.replace('\\r\\n', '\n').replace('\\n', '\n').replace('\\t', '    ')
+    t = t.replace('\r\n', '\n').replace('\r', '\n')
+
+    out_lines = []
+    for raw_line in t.split('\n'):
+        line = raw_line.strip()
+        if not line:
+            out_lines.append('')
+            continue
+
+        # Keep markdown-like headings and bullet items as their own lines.
+        if line.startswith(('#', '-', '*', '•')):
+            wrapped = textwrap.wrap(line, width=width, break_long_words=False, break_on_hyphens=False)
+            out_lines.extend(wrapped if wrapped else [line])
+            continue
+
+        # If a line is a long paragraph, split it into sentence lines first.
+        if len(line) > width:
+            sentence_parts = re.split(r'(?<=[.!?])\s+', line)
+            for sentence in sentence_parts:
+                sentence = sentence.strip()
+                if not sentence:
+                    continue
+                wrapped = textwrap.wrap(sentence, width=width, break_long_words=False, break_on_hyphens=False)
+                out_lines.extend(wrapped if wrapped else [sentence])
+        else:
+            out_lines.append(line)
+
+    return '\n'.join(out_lines).strip()
+
+
+def extract_analysis_text(response: Dict[str, Any]) -> str:
+    """Extract human-displayable analysis text from endpoint response."""
+    if not isinstance(response, dict):
+        return str(response)
+
+    analysis = response.get('analysis')
+    if isinstance(analysis, dict) and 'explanation' in analysis:
+        explanation = analysis.get('explanation')
+
+        # Structured explanation from endpoint.
+        if isinstance(explanation, (dict, list)):
+            return _render_structured(explanation)
+
+        # Some endpoints return explanation as JSON string; parse if possible.
+        if isinstance(explanation, str):
+            stripped = explanation.strip()
+            if stripped.startswith('{') or stripped.startswith('['):
+                try:
+                    parsed = json.loads(stripped)
+                    return _render_structured(parsed)
+                except Exception:
+                    return _humanize_text_block(explanation)
+            return _humanize_text_block(explanation)
+
+        return _humanize_text_block(str(explanation))
+
+    if 'text' in response:
+        return _humanize_text_block(str(response['text']))
+    return _humanize_text_block(json.dumps(response, indent=2))
+
+
+def create_pdf_report(
+    *,
+    method_name: str,
+    endpoint: str,
+    analysis_text: str,
+    output_path: str,
+    response_json: Optional[Dict[str, Any]] = None,
+) -> str:
+    """Create a structured PDF report for the analysis output.
+
+    Requires `reportlab` package.
+    Returns output path when successful.
+    """
+    try:
+        pagesizes = importlib.import_module('reportlab.lib.pagesizes')
+        styles_mod = importlib.import_module('reportlab.lib.styles')
+        platypus = importlib.import_module('reportlab.platypus')
+
+        A4 = pagesizes.A4
+        getSampleStyleSheet = styles_mod.getSampleStyleSheet
+        Paragraph = platypus.Paragraph
+        Preformatted = platypus.Preformatted
+        SimpleDocTemplate = platypus.SimpleDocTemplate
+        Spacer = platypus.Spacer
+    except Exception as e:
+        raise ExplainAgentError(
+            'PDF generation requires reportlab. Install with: pip install reportlab\n'
+            f'Original error: {e}'
+        )
+
+    styles = getSampleStyleSheet()
+    doc = SimpleDocTemplate(output_path, pagesize=A4)
+    story = []
+
+    generated_at = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+    story.append(Paragraph('AIRE Analysis Report', styles['Title']))
+    story.append(Spacer(1, 8))
+    story.append(Paragraph(f'<b>Method:</b> {method_name}', styles['Normal']))
+    story.append(Paragraph(f'<b>Endpoint:</b> {endpoint}', styles['Normal']))
+    story.append(Paragraph(f'<b>Generated:</b> {generated_at}', styles['Normal']))
+    story.append(Spacer(1, 12))
+
+    story.append(Paragraph('Analysis', styles['Heading2']))
+    # Wrap the analysis text to a narrower width for PDF pages to avoid overflow
+    report_text = _humanize_text_block(analysis_text or '(empty analysis)', width=80)
+    # Also ensure very long lines are forcibly wrapped to the PDF-friendly width
+    wrapped_lines = []
+    for ln in report_text.split('\n'):
+        if len(ln) > 200:
+            # fallback hard-wrap for extremely long tokens
+            import textwrap as _tw
+            wrapped_lines.extend(_tw.wrap(ln, width=80, break_long_words=True, break_on_hyphens=False))
+        else:
+            wrapped_lines.append(ln)
+    final_report_text = '\n'.join(wrapped_lines)
+    story.append(Preformatted(final_report_text, styles['Code']))
+
+    if response_json is not None:
+        story.append(Spacer(1, 12))
+        story.append(Paragraph('Raw Endpoint Response', styles['Heading2']))
+        raw_text = json.dumps(response_json, indent=2)
+        raw_wrapped = _humanize_text_block(raw_text, width=80)
+        story.append(Preformatted(raw_wrapped, styles['Code']))
+
+    doc.build(story)
+    return output_path
 
 
 def cli_main():

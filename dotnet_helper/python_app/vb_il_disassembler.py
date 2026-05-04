@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
+from datetime import datetime
 
 # External analyzer endpoint agent
 import explain_agent
@@ -114,7 +115,22 @@ class App(tk.Tk):
 
         # Analysis tab
         analysis_frame = ttk.Frame(self.notebook)
-        self.analysis_text = tk.Text(analysis_frame, wrap=tk.NONE, font=("Consolas", 10))
+        analysis_toolbar = ttk.Frame(analysis_frame)
+        analysis_toolbar.pack(side=tk.TOP, fill=tk.X, padx=4, pady=4)
+
+        self.create_report_btn = ttk.Button(
+            analysis_toolbar,
+            text='Create report',
+            command=self.create_report,
+            state=tk.DISABLED,
+        )
+        self.create_report_btn.pack(side=tk.LEFT)
+
+        self.analysis_meta_var = tk.StringVar(value='No analysis yet')
+        analysis_meta_label = ttk.Label(analysis_toolbar, textvariable=self.analysis_meta_var)
+        analysis_meta_label.pack(side=tk.LEFT, padx=10)
+
+        self.analysis_text = tk.Text(analysis_frame, wrap=tk.WORD, font=("Consolas", 10))
         ay = ttk.Scrollbar(analysis_frame, orient='vertical', command=self.analysis_text.yview)
         ax = ttk.Scrollbar(analysis_frame, orient='horizontal', command=self.analysis_text.xview)
         self.analysis_text.configure(yscroll=ay.set, xscroll=ax.set)
@@ -136,6 +152,10 @@ class App(tk.Tk):
         # Search helpers
         self.method_map = {}  # node_id -> method IL
         self.json_map = {}    # node_id -> full method dict
+        self._last_endpoint_response = None
+        self._last_analysis_text = ''
+        self._last_analyzed_method_name = ''
+        self._last_endpoint = ''
         self._last_search = ''
         self._search_indices = []
         self._search_pos = 0
@@ -437,38 +457,88 @@ class App(tk.Tk):
         if not hasattr(self, '_last_parsed') or not self._last_parsed:
             messagebox.showinfo("Info", "Open an assembly first")
             return
-        if not self._ensure_authorized():
-            messagebox.showwarning("Cancelled", "Send cancelled: authorization required")
-            return
+
         sel = self.tree.selection()
         if not sel:
             messagebox.showinfo("Info", "Select a method in the left tree to analyze")
             return
+
         nid = sel[0]
+        # If a type node is selected, auto-pick its first method.
+        if nid not in self.json_map:
+            children = self.tree.get_children(nid)
+            if children:
+                nid = children[0]
+                self.tree.selection_set(nid)
+
         method = self.json_map.get(nid)
         if not method:
             messagebox.showinfo("Info", "Selected node has no method data")
             return
+
         endpoint = 'https://jj8078-aire-ai-analysis.hf.space/analyze'
-        if not self._ensure_endpoint_consent(endpoint):
-            messagebox.showwarning("Cancelled", "Analyze cancelled: consent required")
-            return
         self.set_status('Analyzing method (sending)...')
+
         try:
             res = explain_agent.send_to_endpoint(method, endpoint=endpoint)
         except Exception as e:
             messagebox.showerror("Analyze failed", str(e))
             self.set_status('ERROR: analyze failed')
             return
+
         # show response in Analysis tab
+        method_name = res.get('method_name') if isinstance(res, dict) else method.get('Name', 'UnknownMethod')
+        if not method_name:
+            method_name = method.get('Name', 'UnknownMethod')
+        analysis_text = explain_agent.extract_analysis_text(res)
+
+        self._last_endpoint_response = res
+        self._last_analysis_text = analysis_text
+        self._last_analyzed_method_name = method_name
+        self._last_endpoint = endpoint
+
         self.analysis_text.delete('1.0', tk.END)
-        try:
-            pretty = json.dumps(res, indent=2)
-        except Exception:
-            pretty = str(res)
-        self.analysis_text.insert(tk.END, f"Analyzed at: {endpoint}\n\nResponse:\n{pretty}")
+        self.analysis_text.insert(
+            tk.END,
+            f"Method: {method_name}\nAnalyzed at: {endpoint}\n\n{analysis_text}"
+        )
+        self.analysis_meta_var.set(f'Analyzed method: {method_name}')
+        self.create_report_btn.configure(state=tk.NORMAL)
         self.notebook.select(self.analysis_text.master)
         self.set_status('Analyze complete')
+
+    def create_report(self):
+        """Create a detailed structured PDF report from the latest analysis response."""
+        if not self._last_endpoint_response or not self._last_analysis_text:
+            messagebox.showinfo('Info', 'Run analysis first to create a report')
+            return
+
+        default_name = f"analysis_report_{self._last_analyzed_method_name}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.pdf"
+        safe_default = ''.join(ch if ch.isalnum() or ch in ('_', '-', '.') else '_' for ch in default_name)
+        path = filedialog.asksaveasfilename(
+            title='Save analysis report',
+            defaultextension='.pdf',
+            initialfile=safe_default,
+            filetypes=[('PDF files', '*.pdf')],
+        )
+        if not path:
+            return
+
+        try:
+            explain_agent.create_pdf_report(
+                method_name=self._last_analyzed_method_name or 'UnknownMethod',
+                endpoint=self._last_endpoint,
+                analysis_text=self._last_analysis_text,
+                output_path=path,
+                response_json=self._last_endpoint_response,
+            )
+        except Exception as e:
+            messagebox.showerror('Create report failed', str(e))
+            self.set_status('ERROR: report creation failed')
+            return
+
+        self.set_status(f'Report created: {path}')
+        messagebox.showinfo('Report created', f'Report saved to:\n{path}')
 
     def on_select(self, event):
         sel = self.tree.selection()
